@@ -1,0 +1,191 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  name          String?
+  image         String?
+  password      String?
+  emailVerified DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  
+  // Subscription
+  plan          Plan      @default(FREE)
+  credits       Int       @default(1)
+  
+  // Relations
+  series        Series[]
+  videos        Video[]
+  accounts      Account[]
+  sessions      Session[]
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+  
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Series {
+  id              String   @id @default(cuid())
+  userId          String
+  name            String
+  
+  // Content Settings
+  contentType     ContentType
+  customPrompt    String?  @db.Text
+  
+  // Voice Settings
+  voiceId         String
+  voiceName       String
+  
+  // Visual Settings
+  artStyle        ArtStyle @default(AUTOSHORTS_V2)
+  aspectRatio     AspectRatio @default(VERTICAL_9_16)
+  
+  // Language & Duration
+  language        String   @default("en")
+  durationMin     Int      @default(60)
+  durationMax     Int      @default(90)
+  
+  // Posting Settings
+  destination     Destination @default(EMAIL)
+  postingSchedule PostingSchedule @default(DAILY)
+  youtubeChannelId String?
+  tiktokAccountId  String?
+  
+  // Status
+  isActive        Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  
+  // Relations
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  videos          Video[]
+}
+
+model Video {
+  id              String   @id @default(cuid())
+  seriesId        String
+  userId          String
+  
+  // Content
+  title           String
+  script          String   @db.Text
+  scenes          Json     // Array of scene objects
+  
+  // Generated Assets
+  audioUrl        String?
+  imageUrls       String[] // Array of image URLs
+  videoUrl        String?
+  thumbnailUrl    String?
+  
+  // Metadata
+  duration        Int?     // in seconds
+  status          VideoStatus @default(PENDING)
+  errorMessage    String?
+  
+  // Scheduling
+  scheduledFor    DateTime?
+  publishedAt     DateTime?
+  
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  
+  // Relations
+  series          Series   @relation(fields: [seriesId], references: [id], onDelete: Cascade)
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// Enums
+enum Plan {
+  FREE
+  STARTER
+  DAILY
+  HARDCORE
+}
+
+enum ContentType {
+  URBAN_LEGENDS
+  SCARY_STORIES
+  MOTIVATIONAL
+  FACTS
+  HISTORY
+  PHILOSOPHY
+  REDDIT_STORIES
+  BEDTIME_STORIES
+  MYSTERY
+  TRUE_CRIME
+  CUSTOM
+}
+
+enum ArtStyle {
+  AUTOSHORTS_V2
+  LEGO
+  COMIC_BOOK
+  DISNEY_TOON
+  REALISTIC
+  ANIME
+  CINEMATIC
+  PIXEL_ART
+}
+
+enum AspectRatio {
+  VERTICAL_9_16
+  HORIZONTAL_16_9
+  SQUARE_1_1
+}
+
+enum Destination {
+  EMAIL
+  YOUTUBE
+  TIKTOK
+  INSTAGRAM
+}
+
+enum PostingSchedule {
+  THREE_PER_WEEK
+  DAILY
+  TWICE_DAILY
+}
+
+enum VideoStatus {
+  PENDING
+  GENERATING_SCRIPT
+  GENERATING_AUDIO
+  GENERATING_IMAGES
+  ASSEMBLING_VIDEO
+  COMPLETED
+  FAILED
+  PUBLISHED
+}
+
